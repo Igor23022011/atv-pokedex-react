@@ -7,7 +7,10 @@ function App() {
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState("")
   const [historico, setHistorico] = useState([])
-  const [favoritos, setFavoritos] = useState([])
+  const [favoritos, setFavoritos] = useState(() => {
+  const salvo = localStorage.getItem("pokedex-favoritos")
+  return salvo ? JSON.parse(salvo) : []
+})
 
   useEffect(() => {
     if (!busca) return 
@@ -17,7 +20,6 @@ function App() {
 
     fetch(`https://pokeapi.co/api/v2/pokemon/${busca}`)
       .then((resposta) => {
-        console.log("busca:", busca, "| status:", resposta.status)
         if (!resposta.ok) {
           throw new Error("Pokémon não encontrado...")
         }
@@ -36,6 +38,10 @@ function App() {
       })
   }, [busca])
 
+  useEffect(() => {
+  localStorage.setItem("pokedex-favoritos", JSON.stringify(favoritos))
+}, [favoritos])
+
   function buscar() {
   const texto = nome.trim().toLowerCase()
   if (texto === "") return
@@ -49,8 +55,18 @@ function App() {
 
 function favoritar() {
   if (!pokemon) return
-  if (favoritos.includes(pokemon.name)) return
-  setFavoritos([...favoritos, pokemon.name])
+  if (favoritos.some((fav) => fav.id === pokemon.id)) return
+
+  const novo = {
+    id: pokemon.id,
+    nome: pokemon.name,
+    imagem: pokemon.sprites.front_default
+  }
+  setFavoritos([...favoritos, novo])
+}
+
+function removerFavorito(id) {
+  setFavoritos(favoritos.filter((fav) => fav.id !== id))
 }
 
   return (
@@ -154,44 +170,76 @@ function favoritar() {
           color: "#1b2838",
           borderRadius: "12px",
           border: "3px solid #1b2838",
-          display: "flex",
-          alignItems: "center",
-          gap: "12px",
           textAlign: "left"
         }}>
-          <div style={{ flex: 1 }}>
-            <h2 style={{ margin: "0 0 8px 0", textTransform: "capitalize" }}>{pokemon.name}</h2>
-            <p style={{ margin: "4px 0" }}>Número: {pokemon.id}</p>
-            <p style={{ margin: "4px 0" }}>Altura: {pokemon.height / 10} m</p>
-            <p style={{ margin: "4px 0" }}>Peso: {pokemon.weight / 10} kg</p>
-            <p style={{ margin: "4px 0 12px 0" }}>
-              Tipo: {pokemon.types.map((item) => item.type.name).join(", ")}
-            </p>
-            <button
-              onClick={favoritar}
-              style={{
-                backgroundColor: "#2f4a6b",
-                color: "#ffffff",
-                border: "none",
-                borderRadius: "8px",
-                padding: "8px 14px",
-                cursor: "pointer"
-              }}
-            >
-              ⭐ Favoritar
-            </button>
+
+          
+          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <div style={{ flex: 1 }}>
+              <h2 style={{ margin: "0 0 8px 0", textTransform: "capitalize" }}>{pokemon.name}</h2>
+              <p style={{ margin: "4px 0" }}>Número: {pokemon.id}</p>
+              <p style={{ margin: "4px 0" }}>Altura: {pokemon.height / 10} m</p>
+              <p style={{ margin: "4px 0" }}>Peso: {pokemon.weight / 10} kg</p>
+              <p style={{ margin: "4px 0 12px 0" }}>
+                Tipo: {pokemon.types.map((item) => item.type.name).join(", ")}
+              </p>
+              <button
+                onClick={favoritar}
+                style={{
+                  backgroundColor: "#2f4a6b",
+                  color: "#ffffff",
+                  border: "none",
+                  borderRadius: "8px",
+                  padding: "8px 14px",
+                  cursor: "pointer"
+                }}
+              >
+                ⭐ Favoritar
+              </button>
+            </div>
+
+            <div style={{ flex: 1 }}>
+              <img
+                src={pokemon.sprites.front_default}
+                alt={pokemon.name}
+                style={{ width: "100%", imageRendering: "pixelated" }}
+              />
+            </div>
           </div>
 
-          <div style={{ flex: 1 }}>
-            <img
-              src={pokemon.sprites.front_default}
-              alt={pokemon.name}
-              style={{ width: "100%", imageRendering: "pixelated" }}
-            />
+          <div style={{ marginTop: "16px", fontSize: "13px" }}>
+            <strong style={{ display: "block", marginBottom: "6px" }}>Atributos base</strong>
+            {pokemon.stats.map((atributo) => (
+              <div
+                key={atributo.stat.name}
+                style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "5px" }}
+              >
+                <span style={{ width: "90px", textTransform: "capitalize" }}>
+                  {atributo.stat.name.replace("special-", "sp. ")}
+                </span>
+                <span style={{ width: "28px", fontWeight: "bold" }}>{atributo.base_stat}</span>
+                <div style={{
+                  flex: 1,
+                  height: "8px",
+                  backgroundColor: "#6f8aa6",
+                  borderRadius: "4px",
+                  overflow: "hidden"
+                }}>
+                  <div style={{
+                    width: `${(atributo.base_stat / 255) * 100}%`,
+                    height: "100%",
+                    backgroundColor: "#2f4a6b",
+                    borderRadius: "4px"
+                  }} />
+                </div>
+              </div>
+            ))}
           </div>
+
         </div>
       )}
-            {historico.length > 0 && (
+
+      {historico.length > 0 && (
         <div style={{ marginTop: "16px", fontSize: "14px" }}>
           <p style={{ margin: "0 0 8px 0", color: "#a9c1db" }}>Últimos pesquisados:</p>
           <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", justifyContent: "center" }}>
@@ -214,28 +262,48 @@ function favoritar() {
         </div>
       )}
 
-      {favoritos.length > 0 && (
         <div style={{ marginTop: "16px", fontSize: "14px" }}>
-          <p style={{ margin: "0 0 8px 0", color: "#a9c1db" }}>⭐ Favoritos:</p>
-          <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", justifyContent: "center" }}>
-            {favoritos.map((item) => (
-              <span
-                key={item}
+          <p style={{ margin: "0 0 8px 0", color: "#a9c1db" }}>⭐ Meus favoritos:</p>
+
+          {favoritos.length === 0 && (
+            <p style={{ fontSize: "13px", color: "#a9c1db" }}>Nenhum favorito ainda.</p>
+          )}
+
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", justifyContent: "center" }}>
+            {favoritos.map((fav) => (
+              <div
+                key={fav.id}
                 style={{
                   backgroundColor: "#3a5a7c",
-                  padding: "4px 10px",
-                  borderRadius: "12px",
-                  textTransform: "capitalize",
                   border: "1px solid #1b2838",
-                  fontSize: "13px"
+                  borderRadius: "12px",
+                  padding: "6px 10px",
+                  textAlign: "center"
                 }}
               >
-                {item}
-              </span>
+                <img src={fav.imagem} alt={fav.nome} style={{ width: "48px", display: "block", margin: "0 auto" }} />
+                <span style={{ textTransform: "capitalize", fontSize: "13px" }}>{fav.nome}</span>
+
+                <button
+                  onClick={() => removerFavorito(fav.id)}
+                  style={{
+                    display: "block",
+                    margin: "4px auto 0",
+                    backgroundColor: "#5a3a4a",
+                    color: "#f3dde4",
+                    border: "none",
+                    borderRadius: "6px",
+                    padding: "2px 8px",
+                    fontSize: "11px",
+                    cursor: "pointer"
+                  }}
+                >
+                  Remover
+                </button>
+              </div>
             ))}
           </div>
         </div>
-      )}
     </div>
   )
 }
